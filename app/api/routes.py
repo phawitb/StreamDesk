@@ -1,5 +1,6 @@
 import asyncio
 import json
+from pathlib import Path
 
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
@@ -140,7 +141,6 @@ async def list_videos():
     if media_dir.exists():
         for f in sorted(media_dir.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
             if f.suffix in (".mp4", ".webm", ".mkv"):
-                # Read title from .title sidecar file
                 title_file = f.with_suffix(".title")
                 title = title_file.read_text(encoding="utf-8").strip() if title_file.exists() else f.stem
                 videos.append({
@@ -150,6 +150,113 @@ async def list_videos():
                     "size_mb": round(f.stat().st_size / 1e6, 1),
                 })
     return videos
+
+
+async def _ensure_thumbnail(video_path: Path) -> str:
+    """Generate a thumbnail .jpg from a video if it doesn't exist yet. Returns serve URL or ''."""
+    thumb_path = video_path.with_suffix(".jpg")
+    if thumb_path.exists():
+        return f"/media/{thumb_path.name}"
+    if not video_path.exists():
+        return ""
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-i", str(video_path),
+            "-ss", "00:00:01", "-vframes", "1",
+            "-vf", "scale=320:-1",
+            "-q:v", "5",
+            str(thumb_path),
+            "-y",
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        await asyncio.wait_for(proc.wait(), timeout=10)
+        if thumb_path.exists():
+            return f"/media/{thumb_path.name}"
+    except Exception as e:
+        logger.warning("Thumbnail generation failed for %s: %s", video_path.name, e)
+    return ""
+
+
+def _local_file_info(fpath: Path, url: str) -> dict:
+    """Build info dict for a local media file."""
+    title_file = fpath.with_suffix(".title")
+    title = title_file.read_text(encoding="utf-8").strip() if title_file.exists() else fpath.stem
+    return {"title": title, "url": url, "platform": "local", "thumbnail": "", "fpath": fpath}
+
+
+@router.get("/recent")
+async def recent_plays():
+    """Recently played items (YouTube links + local files), deduped."""
+    import re
+    from app.models.database import get_db
+
+    db = await get_db()
+    cursor = await db.execute(
+        """SELECT content, url, platform, created_at
+           FROM chat_messages
+           WHERE role = 'assistant' AND url IS NOT NULL AND url != ''
+           ORDER BY id DESC LIMIT 30"""
+    )
+    rows = await cursor.fetchall()
+
+    seen = set()
+    items = []
+    for row in rows:
+        url = row["url"]
+        if url in seen:
+            continue
+        seen.add(url)
+
+        title = row["content"] or url
+        for prefix in ("Now playing: ", "Opening youtube video...", "Opening bilibili video...", "Opening video..."):
+            if title.startswith(prefix) or title == prefix:
+                title = title.replace(prefix, "").strip() or url
+
+        platform = row["platform"] or ""
+        thumbnail = ""
+
+        # YouTube thumbnail
+        m = re.search(r'(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/shorts/|youtube\.com/live/)([\w-]+)', url)
+        if m:
+            yt_id = m.group(1)
+            thumbnail = f"https://img.youtube.com/vi/{yt_id}/mqdefault.jpg"
+            platform = platform or "youtube"
+            if title.startswith("http") or title.startswith("/"):
+                title = f"YouTube: {yt_id}"
+
+        # Local file
+        if url.startswith("/media/"):
+            platform = platform or "local"
+            fname = url.split("/")[-1]
+            fpath = settings.base_dir / "media" / fname
+            info = _local_file_info(fpath, url)
+            title = info["title"] if (title.startswith("/") or title.startswith("http")) else title
+            thumbnail = await _ensure_thumbnail(fpath)
+
+        items.append({
+            "title": title,
+            "url": url,
+            "platform": platform,
+            "thumbnail": thumbnail,
+            "time": row["created_at"],
+        })
+
+    # Also add local files not yet in history
+    media_dir = settings.base_dir / "media"
+    if media_dir.exists():
+        for f in sorted(media_dir.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+            if f.suffix in (".mp4", ".webm", ".mkv"):
+                furl = f"/media/{f.name}"
+                if furl not in seen:
+                    seen.add(furl)
+                    info = _local_file_info(f, furl)
+                    info["thumbnail"] = await _ensure_thumbnail(f)
+                    del info["fpath"]
+                    info["time"] = ""
+                    items.append(info)
+
+    return items[:20]
 
 
 @router.post("/command")

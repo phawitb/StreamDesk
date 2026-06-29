@@ -134,6 +134,13 @@ class MediaService:
                 )
             url = stream_url
             await log(f"Stream ready: {title or url}")
+        else:
+            # Try to get title for YouTube and other URLs
+            from app.services.stream_extractor import _get_title
+            await log("Getting video title...")
+            title = await _get_title(parsed.url)
+            if title:
+                await log(f"Title: {title}")
 
         await log(f"Sending to monitor...")
         await self.browser.open_url(url, title=title, platform=platform)

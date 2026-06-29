@@ -6,56 +6,26 @@
     <title>StreamDesk Monitor</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        html, body {
-            width: 100%; height: 100%;
-            background: #000; overflow: hidden;
-            font-family: -apple-system, sans-serif;
-        }
+        html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font-family: -apple-system, sans-serif; }
 
         #idle-screen {
             position: absolute; inset: 0;
-            display: flex; flex-direction: column;
-            align-items: center; justify-content: center;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
             background: linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 50%, #0a0a1a 100%);
             z-index: 5; transition: opacity 0.6s ease;
         }
         #idle-screen.hidden { opacity: 0; pointer-events: none; }
-        .logo {
-            width: 80px; height: 80px; border-radius: 20px;
-            background: rgba(99,102,241,0.15);
-            display: flex; align-items: center; justify-content: center;
-            margin-bottom: 24px;
-        }
+        .logo { width: 80px; height: 80px; border-radius: 20px; background: rgba(99,102,241,0.15); display: flex; align-items: center; justify-content: center; margin-bottom: 24px; }
         .logo svg { width: 40px; height: 40px; color: #818cf8; }
         #idle-screen h1 { color: #e2e8f0; font-size: 28px; font-weight: 600; margin-bottom: 8px; }
         #idle-screen p { color: #64748b; font-size: 16px; }
-        .status-badge {
-            margin-top: 32px; padding: 8px 16px; border-radius: 20px;
-            background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.2);
-            display: flex; align-items: center; gap: 8px;
-            color: #818cf8; font-size: 14px;
-        }
-        .status-badge .dot {
-            width: 8px; height: 8px; border-radius: 50%;
-            background: #818cf8; animation: pulse 2s infinite;
-        }
+        .status-badge { margin-top: 32px; padding: 8px 16px; border-radius: 20px; background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.2); display: flex; align-items: center; gap: 8px; color: #818cf8; font-size: 14px; }
+        .status-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #818cf8; animation: pulse 2s infinite; }
         @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
 
-        /* Unlock overlay — user must click once to allow audio */
-        #unlock-overlay {
-            position: fixed; inset: 0; z-index: 999;
-            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 50%, #0a0a1a 100%);
-            display: flex; flex-direction: column;
-            align-items: center; justify-content: center;
-            cursor: pointer;
-        }
+        #unlock-overlay { position: fixed; inset: 0; z-index: 999; background: linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 50%, #0a0a1a 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
         #unlock-overlay.hidden { display: none; }
-        #unlock-overlay .circle {
-            width: 100px; height: 100px; border-radius: 50%;
-            background: rgba(99,102,241,0.15); border: 2px solid rgba(99,102,241,0.3);
-            display: flex; align-items: center; justify-content: center;
-            margin-bottom: 24px; transition: transform 0.2s;
-        }
+        #unlock-overlay .circle { width: 100px; height: 100px; border-radius: 50%; background: rgba(99,102,241,0.15); border: 2px solid rgba(99,102,241,0.3); display: flex; align-items: center; justify-content: center; margin-bottom: 24px; transition: transform 0.2s; }
         #unlock-overlay:hover .circle { transform: scale(1.1); }
         #unlock-overlay .circle svg { width: 40px; height: 40px; color: #818cf8; }
         #unlock-overlay h2 { color: #e2e8f0; font-size: 22px; margin-bottom: 8px; }
@@ -63,49 +33,25 @@
 
         #media-container { position: absolute; inset: 0; z-index: 10; }
         #media-container.hidden { display: none; }
-        #video-iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
         #video-player { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
         #video-player.hidden { display: none; }
-        #video-iframe.hidden { display: none; }
+        #yt-container { position: absolute; inset: 0; width: 100%; height: 100%; }
+        #yt-container.hidden { display: none; }
 
-        #toast {
-            position: fixed; top: 30px; left: 50%;
-            transform: translateX(-50%) translateY(-100px);
-            background: rgba(30,30,50,0.9); backdrop-filter: blur(10px);
-            border: 1px solid rgba(99,102,241,0.3);
-            color: #e2e8f0; padding: 12px 24px;
-            border-radius: 12px; font-size: 16px;
-            z-index: 100; transition: transform 0.4s ease; max-width: 80%;
-        }
+        #toast { position: fixed; top: 30px; left: 50%; transform: translateX(-50%) translateY(-100px); background: rgba(30,30,50,0.9); backdrop-filter: blur(10px); border: 1px solid rgba(99,102,241,0.3); color: #e2e8f0; padding: 12px 24px; border-radius: 12px; font-size: 16px; z-index: 100; transition: transform 0.4s ease; max-width: 80%; }
         #toast.show { transform: translateX(-50%) translateY(0); }
 
-        #error-screen {
-            position: absolute; inset: 0;
-            display: flex; flex-direction: column;
-            align-items: center; justify-content: center;
-            background: rgba(0,0,0,0.95); z-index: 50; color: #f87171;
-        }
+        #error-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.95); z-index: 50; color: #f87171; }
         #error-screen.hidden { display: none; }
         #error-screen p { color: #94a3b8; margin-top: 8px; font-size: 14px; }
 
-        #volume-overlay {
-            position: fixed; right: 40px; top: 50%; transform: translateY(-50%);
-            width: 6px; height: 200px; background: rgba(255,255,255,0.15);
-            border-radius: 3px; z-index: 90; opacity: 0; transition: opacity 0.3s;
-        }
+        #volume-overlay { position: fixed; right: 40px; top: 50%; transform: translateY(-50%); width: 6px; height: 200px; background: rgba(255,255,255,0.15); border-radius: 3px; z-index: 90; opacity: 0; transition: opacity 0.3s; }
         #volume-overlay.show { opacity: 1; }
-        #volume-fill {
-            position: absolute; bottom: 0; left: 0; right: 0;
-            background: #818cf8; border-radius: 3px; transition: height 0.2s;
-        }
-        #volume-label {
-            position: absolute; bottom: -30px; left: 50%; transform: translateX(-50%);
-            color: #e2e8f0; font-size: 14px; white-space: nowrap;
-        }
+        #volume-fill { position: absolute; bottom: 0; left: 0; right: 0; background: #818cf8; border-radius: 3px; transition: height 0.2s; }
+        #volume-label { position: absolute; bottom: -30px; left: 50%; transform: translateX(-50%); color: #e2e8f0; font-size: 14px; white-space: nowrap; }
     </style>
 </head>
 <body>
-    <!-- Unlock overlay: click once to allow audio playback -->
     <div id="unlock-overlay">
         <div class="circle">
             <svg fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
@@ -117,8 +63,7 @@
     <div id="idle-screen" class="hidden">
         <div class="logo">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                    d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
             </svg>
         </div>
         <h1>StreamDesk</h1>
@@ -130,28 +75,31 @@
     </div>
 
     <div id="media-container" class="hidden">
-        <iframe id="video-iframe" class="hidden" allowfullscreen
-            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"></iframe>
         <video id="video-player" class="hidden" playsinline preload="auto"></video>
+        <div id="yt-container" class="hidden"></div>
     </div>
 
     <div id="error-screen" class="hidden">
         <svg width="48" height="48" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/>
         </svg>
         <h2 style="margin-top:16px; font-size:20px;">Error</h2>
         <p id="error-message">Something went wrong</p>
     </div>
 
     <div id="toast"></div>
-
     <div id="volume-overlay">
         <div id="volume-fill" style="height: 50%"></div>
         <div id="volume-label">50%</div>
     </div>
 
+    <!-- YouTube IFrame API -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+
     <script>
+        // ══════════════════════════════════════
+        // State
+        // ══════════════════════════════════════
         let ws;
         let currentVolume = 50;
         let isMuted = false;
@@ -159,26 +107,35 @@
         let currentMediaUrl = '';
         let currentMediaTitle = '';
 
+        // Active player mode: 'none' | 'video' | 'youtube'
+        let mode = 'none';
+        let ytPlayer = null;
+        let ytReady = false;
+        let ytApiLoaded = false;
+
         const idleScreen = document.getElementById('idle-screen');
         const mediaContainer = document.getElementById('media-container');
-        const videoIframe = document.getElementById('video-iframe');
         const videoPlayer = document.getElementById('video-player');
+        const ytContainer = document.getElementById('yt-container');
         const errorScreen = document.getElementById('error-screen');
         const toast = document.getElementById('toast');
         const connStatus = document.getElementById('connection-status');
-        const unlockOverlay = document.getElementById('unlock-overlay');
 
-        // ── Unlock: user clicks once → browser allows audio ──
-        unlockOverlay.addEventListener('click', () => {
-            unlockOverlay.classList.add('hidden');
+        // YouTube API callback
+        window.onYouTubeIframeAPIReady = () => { ytApiLoaded = true; };
+
+        // ══════════════════════════════════════
+        // Unlock overlay
+        // ══════════════════════════════════════
+        document.getElementById('unlock-overlay').addEventListener('click', () => {
+            document.getElementById('unlock-overlay').classList.add('hidden');
             idleScreen.classList.remove('hidden');
-            // Play+pause a silent audio to unlock audio context
-            videoPlayer.muted = false;
-            videoPlayer.volume = currentVolume / 100;
             connect();
         });
 
-        // ── WebSocket ──
+        // ══════════════════════════════════════
+        // WebSocket
+        // ══════════════════════════════════════
         function connect() {
             const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
             ws = new WebSocket(`${protocol}//${location.host}/ws/monitor`);
@@ -191,7 +148,9 @@
             ws.onerror = () => ws.close();
         }
 
-        // ── Command handler ──
+        // ══════════════════════════════════════
+        // Command handler
+        // ══════════════════════════════════════
         function handleCommand(cmd) {
             console.log('CMD:', cmd.action);
             switch (cmd.action) {
@@ -217,86 +176,157 @@
             reportStatus();
         }
 
-        // ── Open media ──
+        // ══════════════════════════════════════
+        // Open media — detect YouTube or direct video
+        // ══════════════════════════════════════
         function openMedia(url) {
             errorScreen.classList.add('hidden');
             idleScreen.classList.add('hidden');
+            cleanup();
 
-            const embedUrl = toEmbedUrl(url);
-            if (embedUrl) {
-                mediaContainer.classList.remove('hidden');
-                videoIframe.src = embedUrl;
-                videoIframe.classList.remove('hidden');
-                videoPlayer.classList.add('hidden');
-                videoPlayer.removeAttribute('src');
+            const ytId = extractYouTubeId(url);
+            if (ytId) {
+                openYouTube(ytId);
             } else {
-                mediaContainer.classList.remove('hidden');
-                videoPlayer.classList.remove('hidden');
-                videoIframe.classList.add('hidden');
-                videoIframe.removeAttribute('src');
-                videoPlayer.volume = currentVolume / 100;
-                videoPlayer.muted = isMuted;
-                videoPlayer.src = url;
-                videoPlayer.play().catch(e => console.error('Play error:', e.message));
+                openDirectVideo(url);
             }
         }
 
-        function toEmbedUrl(url) {
-            let m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/live\/)([\w-]+)/);
-            if (m) return `https://www.youtube.com/embed/${m[1]}?autoplay=1&rel=0&modestbranding=1&controls=1`;
-            m = url.match(/bilibili\.com\/video\/(BV[\w]+|av\d+)/);
-            if (m) return `https://player.bilibili.com/player.html?bvid=${m[1]}&autoplay=1&high_quality=1`;
-            return null;
+        function extractYouTubeId(url) {
+            const m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/live\/)([\w-]+)/);
+            return m ? m[1] : null;
         }
 
-        // ── Playback ──
-        function doPlay() {
-            if (vid()) videoPlayer.play().catch(e => console.error('Play:', e.message));
+        // ── YouTube via IFrame API ──
+        function openYouTube(videoId) {
+            mode = 'youtube';
+            mediaContainer.classList.remove('hidden');
+            videoPlayer.classList.add('hidden');
+            ytContainer.classList.remove('hidden');
+            ytContainer.innerHTML = '<div id="yt-player"></div>';
+
+            ytReady = false;
+            ytPlayer = new YT.Player('yt-player', {
+                width: '100%',
+                height: '100%',
+                videoId: videoId,
+                playerVars: {
+                    autoplay: 1,
+                    controls: 1,
+                    rel: 0,
+                    modestbranding: 1,
+                    iv_load_policy: 3,
+                    playsinline: 1,
+                },
+                events: {
+                    onReady: (e) => {
+                        ytReady = true;
+                        e.target.setVolume(currentVolume);
+                        if (isMuted) e.target.mute(); else e.target.unMute();
+                        console.log('YT player ready');
+                    },
+                    onError: (e) => {
+                        console.error('YT error:', e.data);
+                        showToast('YouTube error: ' + e.data);
+                    }
+                }
+            });
         }
-        function doPause() {
-            if (vid()) videoPlayer.pause();
+
+        // ── Direct video (mp4, local files) ──
+        function openDirectVideo(url) {
+            mode = 'video';
+            mediaContainer.classList.remove('hidden');
+            videoPlayer.classList.remove('hidden');
+            ytContainer.classList.add('hidden');
+            videoPlayer.volume = currentVolume / 100;
+            videoPlayer.muted = isMuted;
+            videoPlayer.src = url;
+            videoPlayer.play().catch(e => console.error('Play error:', e.message));
         }
-        function doStop() {
-            currentMediaUrl = '';
-            currentMediaTitle = '';
+
+        // ── Cleanup previous player ──
+        function cleanup() {
+            if (ytPlayer && ytPlayer.destroy) {
+                try { ytPlayer.destroy(); } catch (e) {}
+                ytPlayer = null;
+                ytReady = false;
+            }
+            ytContainer.innerHTML = '';
             videoPlayer.pause();
             videoPlayer.removeAttribute('src');
-            videoPlayer.load();
+        }
+
+        // ══════════════════════════════════════
+        // Playback controls — work for both modes
+        // ══════════════════════════════════════
+        function doPlay() {
+            if (mode === 'video') videoPlayer.play().catch(e => console.error('Play:', e.message));
+            else if (mode === 'youtube' && yt()) ytPlayer.playVideo();
+        }
+
+        function doPause() {
+            if (mode === 'video') videoPlayer.pause();
+            else if (mode === 'youtube' && yt()) ytPlayer.pauseVideo();
+        }
+
+        function doStop() {
+            cleanup();
+            currentMediaUrl = '';
+            currentMediaTitle = '';
+            mode = 'none';
             videoPlayer.classList.add('hidden');
-            videoIframe.removeAttribute('src');
-            videoIframe.classList.add('hidden');
+            ytContainer.classList.add('hidden');
             mediaContainer.classList.add('hidden');
             idleScreen.classList.remove('hidden');
         }
+
         function doRestart() {
-            if (vid()) { videoPlayer.currentTime = 0; videoPlayer.play().catch(() => {}); }
-            else if (ifr()) { videoIframe.src = videoIframe.src; }
+            if (mode === 'video') { videoPlayer.currentTime = 0; videoPlayer.play().catch(() => {}); }
+            else if (mode === 'youtube' && yt()) { ytPlayer.seekTo(0, true); ytPlayer.playVideo(); }
         }
+
         function doSeek(sec) {
-            if (vid()) videoPlayer.currentTime = Math.max(0, videoPlayer.currentTime + sec);
-        }
-        function doSeekTo(pct) {
-            if (vid() && videoPlayer.duration) {
-                videoPlayer.currentTime = videoPlayer.duration * pct;
-                showToast(fmtTime(videoPlayer.currentTime));
+            if (mode === 'video') {
+                videoPlayer.currentTime = Math.max(0, videoPlayer.currentTime + sec);
+            } else if (mode === 'youtube' && yt()) {
+                ytPlayer.seekTo(Math.max(0, ytPlayer.getCurrentTime() + sec), true);
             }
         }
+
+        function doSeekTo(pct) {
+            if (mode === 'video' && videoPlayer.duration) {
+                videoPlayer.currentTime = videoPlayer.duration * pct;
+            } else if (mode === 'youtube' && yt()) {
+                ytPlayer.seekTo(ytPlayer.getDuration() * pct, true);
+            }
+        }
+
         function doVolume(delta) {
             currentVolume = Math.max(0, Math.min(100, currentVolume + delta));
-            if (vid()) videoPlayer.volume = currentVolume / 100;
             isMuted = false;
-            if (vid()) videoPlayer.muted = false;
+            if (mode === 'video') {
+                videoPlayer.volume = currentVolume / 100;
+                videoPlayer.muted = false;
+            } else if (mode === 'youtube' && yt()) {
+                ytPlayer.setVolume(currentVolume);
+                ytPlayer.unMute();
+            }
             showVolumeOverlay();
         }
+
         function doMute(mute) {
             isMuted = mute;
-            if (vid()) videoPlayer.muted = mute;
+            if (mode === 'video') videoPlayer.muted = mute;
+            else if (mode === 'youtube' && yt()) { mute ? ytPlayer.mute() : ytPlayer.unMute(); }
             showToast(mute ? 'Muted' : 'Unmuted');
         }
 
-        // ── Helpers ──
-        function vid() { return !videoPlayer.classList.contains('hidden') && videoPlayer.src; }
-        function ifr() { return !videoIframe.classList.contains('hidden'); }
+        // ══════════════════════════════════════
+        // Helpers
+        // ══════════════════════════════════════
+        function yt() { return ytPlayer && ytReady; }
+
         function fmtTime(s) {
             if (!s || !isFinite(s)) return '0:00';
             return Math.floor(s/60) + ':' + String(Math.floor(s%60)).padStart(2,'0');
@@ -308,6 +338,7 @@
             clearTimeout(toastTimeout);
             toastTimeout = setTimeout(() => toast.classList.remove('show'), 3000);
         }
+
         function showVolumeOverlay() {
             const o = document.getElementById('volume-overlay');
             document.getElementById('volume-fill').style.height = currentVolume + '%';
@@ -317,24 +348,35 @@
             volumeTimeout = setTimeout(() => o.classList.remove('show'), 2000);
         }
 
-        // ── Status → backend every 1s ──
+        // ══════════════════════════════════════
+        // Status report → backend every 1s
+        // ══════════════════════════════════════
         function reportStatus() {
             if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+            let playing = false, duration = 0, position = 0;
+
+            if (mode === 'video' && videoPlayer.src) {
+                playing = !videoPlayer.paused;
+                duration = videoPlayer.duration || 0;
+                position = videoPlayer.currentTime || 0;
+            } else if (mode === 'youtube' && yt()) {
+                const state = ytPlayer.getPlayerState();
+                playing = (state === YT.PlayerState.PLAYING || state === YT.PlayerState.BUFFERING);
+                duration = ytPlayer.getDuration() || 0;
+                position = ytPlayer.getCurrentTime() || 0;
+            }
+
             ws.send(JSON.stringify({
                 type: 'status',
-                playing: vid() ? !videoPlayer.paused : ifr(),
-                title: currentMediaTitle,
-                url: currentMediaUrl,
-                volume: currentVolume,
-                muted: isMuted,
-                fullscreen: false,
-                duration: videoPlayer.duration || 0,
-                position: videoPlayer.currentTime || 0,
+                playing, title: currentMediaTitle, url: currentMediaUrl,
+                volume: currentVolume, muted: isMuted, fullscreen: false,
+                duration, position,
             }));
         }
         setInterval(reportStatus, 1000);
 
-        // ── Hide cursor after inactivity ──
+        // Hide cursor
         let cursorTimeout;
         document.addEventListener('mousemove', () => {
             document.body.style.cursor = 'default';
