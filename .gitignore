@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.env
+logs/*.log
+media/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.claude/
+media_controller.db

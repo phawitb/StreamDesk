@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StreamDesk</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            50: '#f8fafc',
+                            100: '#2a2b32',
+                            200: '#202123',
+                            300: '#1a1b23',
+                            400: '#15161e',
+                            500: '#0d0e14',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, 'system-ui', sans-serif; }
+        .scrollbar-thin::-webkit-scrollbar { width: 5px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+        .msg-enter { animation: fadeIn 0.25s ease-out; }
+        .btn-ctrl {
+            display: flex; align-items: center; justify-content: center;
+            width: 40px; height: 40px; border-radius: 50%;
+            background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.2);
+            color: #a5b4fc; transition: all 0.15s;
+        }
+        .btn-ctrl:hover { background: rgba(99,102,241,0.25); color: #c7d2fe; }
+        .btn-ctrl:active { transform: scale(0.92); }
+        .btn-ctrl.lg { width: 52px; height: 52px; }
+        .video-card {
+            cursor: pointer; border: 1px solid transparent; border-radius: 8px;
+            padding: 10px; transition: all 0.15s;
+        }
+        .video-card:hover { background: rgba(99,102,241,0.08); border-color: rgba(99,102,241,0.2); }
+        .video-card.active { background: rgba(99,102,241,0.15); border-color: rgba(99,102,241,0.4); }
+    </style>
+</head>
+<body class="h-full bg-dark-300 text-gray-100 dark">
+    <div class="flex h-full">
+
+        <!-- ══════ LEFT: Status ══════ -->
+        <aside class="hidden lg:flex flex-col w-56 bg-dark-400 border-r border-gray-700/50 flex-shrink-0">
+            <div class="p-4 border-b border-gray-700/50">
+                <h1 class="text-base font-semibold flex items-center gap-2">
+                    <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                    </svg>
+                    StreamDesk
+                </h1>
+            </div>
+            <div class="flex-1 p-4 space-y-4 overflow-y-auto scrollbar-thin text-xs">
+                <div class="space-y-2">
+                    <h2 class="uppercase tracking-wider text-gray-500 font-semibold">TV Monitor</h2>
+                    <div class="flex items-center gap-2">
+                        <div id="monitor-dot" class="w-2 h-2 rounded-full bg-red-400"></div>
+                        <span id="monitor-text" class="text-red-400">Disconnected</span>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <h2 class="uppercase tracking-wider text-gray-500 font-semibold">Now Playing</h2>
+                    <div class="flex items-center gap-2">
+                        <div id="status-dot" class="w-2 h-2 rounded-full bg-gray-500"></div>
+                        <span id="status-text" class="text-gray-400">Idle</span>
+                    </div>
+                    <div id="status-title" class="text-gray-300 truncate">—</div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-500">Platform</span>
+                        <span id="status-platform" class="text-gray-400 bg-dark-300 px-1.5 py-0.5 rounded">—</span>
+                    </div>
+                </div>
+                <div class="space-y-1">
+                    <div class="flex justify-between text-gray-500">
+                        <span>Volume</span>
+                        <span id="status-volume-text">{{ status.volume }}%</span>
+                    </div>
+                    <div class="w-full bg-dark-300 rounded-full h-1">
+                        <div id="status-volume-bar" class="bg-indigo-500 h-1 rounded-full transition-all" style="width:{{ status.volume }}%"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="p-3 border-t border-gray-700/50 text-[10px] text-gray-600">StreamDesk v1.0</div>
+        </aside>
+
+        <!-- ══════ CENTER: Remote Control + Library ══════ -->
+        <main class="flex-1 flex flex-col min-w-0 bg-dark-500">
+
+            <!-- Now Playing Status -->
+            <div class="relative flex items-center justify-center" style="min-height:180px;background:linear-gradient(135deg,#0a0a1a 0%,#1a1a2e 50%,#0a0a1a 100%);">
+                <!-- Idle -->
+                <div id="player-idle" class="text-center space-y-3">
+                    <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 flex items-center justify-center mx-auto">
+                        <svg class="w-7 h-7 text-indigo-400/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        </svg>
+                    </div>
+                    <p class="text-gray-500 text-sm">Select a video to play on TV</p>
+                    <p class="text-gray-600 text-xs">Open <span class="text-indigo-400/70">/monitor</span> on the TV browser</p>
+                </div>
+
+                <!-- Active: now playing info -->
+                <div id="player-active" class="absolute inset-0 flex flex-col items-center justify-center hidden px-6">
+                    <div class="w-16 h-16 rounded-2xl bg-indigo-500/10 flex items-center justify-center mb-3">
+                        <!-- Shows play icon when playing, pause icon when paused -->
+                        <svg id="active-icon-play" class="w-8 h-8 text-indigo-400 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <svg id="active-icon-pause" class="w-8 h-8 text-yellow-400 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                    </div>
+                    <h2 id="active-title" class="text-base font-semibold text-gray-200 mb-1 text-center max-w-full truncate"></h2>
+                    <p id="active-platform" class="text-[10px] text-indigo-400/60"></p>
+                </div>
+            </div>
+
+            <!-- Seek Bar -->
+            <div class="bg-dark-400 border-t border-gray-700/40 px-4 pt-3 pb-1">
+                <div class="flex items-center gap-2">
+                    <span id="seek-current" class="text-[10px] text-gray-500 w-10 text-right font-mono">0:00</span>
+                    <div class="flex-1 relative group cursor-pointer">
+                        <div class="h-1.5 bg-dark-200 rounded-full overflow-hidden">
+                            <div id="seek-fill" class="h-full bg-indigo-500 rounded-full transition-all" style="width:0%"></div>
+                        </div>
+                        <input type="range" id="seek-range" min="0" max="1000" value="0"
+                            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                    </div>
+                    <span id="seek-duration" class="text-[10px] text-gray-500 w-10 font-mono">0:00</span>
+                </div>
+            </div>
+
+            <!-- Playback Controls -->
+            <div class="bg-dark-400 border-b border-gray-700/40 px-4 pb-3 pt-2">
+                <div class="flex items-center justify-center gap-2">
+                    <button class="btn-ctrl" onclick="sendCmd({action:'RESTART'})" title="Restart">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h4V6"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10a9 9 0 1 1 2.636 6.364"/></svg>
+                    </button>
+                    <button class="btn-ctrl" onclick="sendCmd({action:'SEEK_BACKWARD',value:10})" title="-10s">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.334 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z"/></svg>
+                    </button>
+                    <button class="btn-ctrl lg" id="btn-playpause" title="Play / Pause">
+                        <svg id="icon-play" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <svg id="icon-pause" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                    </button>
+                    <button class="btn-ctrl" onclick="sendCmd({action:'SEEK_FORWARD',value:10})" title="+10s">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.934 12.8a1 1 0 000-1.6L6.6 7.2A1 1 0 005 8v8a1 1 0 001.6.8l5.334-4zM19.934 12.8a1 1 0 000-1.6L14.6 7.2A1 1 0 0013 8v8a1 1 0 001.6.8l5.334-4z"/></svg>
+                    </button>
+                    <button class="btn-ctrl" onclick="sendCmd({action:'STOP'})" title="Stop">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+                    </button>
+
+                    <div class="w-px h-6 bg-gray-700 mx-1"></div>
+
+                    <!-- Volume -->
+                    <button class="btn-ctrl" onclick="sendCmd({action:'VOLUME_DOWN',value:10})" title="Vol -">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5L6 9H2v6h4l5 4V5z"/></svg>
+                    </button>
+                    <span id="ctrl-volume" class="text-[10px] text-gray-500 w-7 text-center font-mono">50%</span>
+                    <button class="btn-ctrl" onclick="sendCmd({action:'VOLUME_UP',value:10})" title="Vol +">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>
+                    </button>
+                </div>
+                <div class="text-center mt-1">
+                    <span class="text-xs text-gray-500 truncate" id="ctrl-title">No video selected</span>
+                </div>
+            </div>
+
+            <!-- Video Library -->
+            <div class="flex-1 overflow-y-auto scrollbar-thin p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-semibold text-gray-400">Library</h2>
+                    <button onclick="loadVideos()" class="text-xs text-indigo-400 hover:text-indigo-300 transition">Refresh</button>
+                </div>
+                <div id="video-list" class="space-y-1">
+                    <p class="text-xs text-gray-600 py-8 text-center">No videos yet. Send a link in chat to download.</p>
+                </div>
+            </div>
+        </main>
+
+        <!-- ══════ RIGHT: Chat ══════ -->
+        <aside class="w-96 flex flex-col bg-dark-300 border-l border-gray-700/50 flex-shrink-0">
+            <!-- Header -->
+            <div class="p-3 border-b border-gray-700/50 flex items-center gap-2">
+                <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                </svg>
+                <span class="text-sm font-semibold">Chat</span>
+            </div>
+
+            <!-- Messages -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto scrollbar-thin">
+                <div class="py-4 px-3 space-y-1" id="msg-container">
+                    {% if not messages %}
+                    <div id="chat-welcome" class="flex flex-col items-center justify-center min-h-[30vh] text-center space-y-3 py-8">
+                        <p class="text-sm text-gray-500">Send a link or ask to search</p>
+                        <div class="flex flex-wrap gap-1.5 justify-center">
+                            <button onclick="fillPrompt('Play Interstellar trailer')" class="px-2.5 py-1 text-[11px] bg-dark-100 hover:bg-gray-600 rounded-lg transition text-gray-400">Play Interstellar trailer</button>
+                            <button onclick="fillPrompt('Open LoFi music')" class="px-2.5 py-1 text-[11px] bg-dark-100 hover:bg-gray-600 rounded-lg transition text-gray-400">Open LoFi music</button>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% for msg in messages %}
+                    <div class="py-2">
+                        <div class="flex gap-2 items-start">
+                            {% if msg.role == 'user' %}
+                            <div class="w-6 h-6 rounded-full bg-indigo-600 flex items-center justify-center flex-shrink-0 text-[10px] font-medium">U</div>
+                            {% else %}
+                            <div class="w-6 h-6 rounded-full bg-emerald-600 flex items-center justify-center flex-shrink-0">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                            </div>
+                            {% endif %}
+                            <div class="flex-1 min-w-0">
+                                <p class="text-xs leading-relaxed text-gray-300">{{ msg.content }}</p>
+                                {% if msg.intent %}
+                                <span class="text-[9px] px-1 py-0.5 rounded bg-dark-100 text-gray-500 mt-1 inline-block">{{ msg.intent }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Error toast -->
+            <div id="error-toast" class="hidden mx-3 mb-2 bg-red-500/90 text-white px-3 py-1.5 rounded-lg text-xs"></div>
+
+            <!-- Input -->
+            <div class="border-t border-gray-700/30 p-3">
+                <form id="chat-form" class="relative">
+                    <textarea id="chat-input" rows="1" placeholder="Message StreamDesk..."
+                        class="w-full bg-dark-100 text-gray-100 rounded-xl px-3 py-2.5 pr-10 resize-none outline-none focus:ring-1 focus:ring-indigo-500/50 placeholder-gray-500 text-xs leading-relaxed max-h-24 scrollbar-thin"
+                        autofocus></textarea>
+                    <button type="submit" id="send-btn"
+                        class="absolute right-2 bottom-2 p-1 rounded-md bg-indigo-600 hover:bg-indigo-500 disabled:opacity-30 transition" disabled>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M12 5l7 7-7 7"/>
+                        </svg>
+                    </button>
+                </form>
+            </div>
+        </aside>
+    </div>
+
+    <script>
+    // ══════════════════════════════════════════
+    // State — single source of truth from monitor
+    // ══════════════════════════════════════════
+    let monitorState = { playing: false, url: '', title: '', platform: '', volume: 50, duration: 0, position: 0, monitor_connected: false };
+    let isLoading = false;
+
+    // ══════════════════════════════════════════
+    // DOM refs
+    // ══════════════════════════════════════════
+    const chatMessages = document.getElementById('chat-messages');
+    const msgContainer = document.getElementById('msg-container');
+    const chatForm = document.getElementById('chat-form');
+    const chatInput = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+    const errorToast = document.getElementById('error-toast');
+    const seekRange = document.getElementById('seek-range');
+    const seekFill = document.getElementById('seek-fill');
+    const seekCurrent = document.getElementById('seek-current');
+    const seekDuration = document.getElementById('seek-duration');
+
+    // ══════════════════════════════════════════
+    // Send command to monitor via backend
+    // ══════════════════════════════════════════
+    async function sendCmd(cmd) {
+        try {
+            const res = await fetch('/command', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(cmd),
+            });
+            const data = await res.json();
+            if (data.status === 'error') showError(data.message);
+        } catch (e) {
+            showError('Failed to send command');
+        }
+    }
+
+    // ══════════════════════════════════════════
+    // Play / Pause button
+    // ══════════════════════════════════════════
+    document.getElementById('btn-playpause').addEventListener('click', () => {
+        if (!monitorState.url) return;
+        // If currently playing → send PAUSE, otherwise → send PLAY
+        sendCmd({ action: monitorState.playing ? 'PAUSE' : 'PLAY' });
+    });
+
+    // Play video on monitor (from library click)
+    function playOnMonitor(url, title, platform) {
+        sendCmd({ action: 'OPEN_URL', url, title: title || url, platform: platform || '' });
+    }
+
+    // ══════════════════════════════════════════
+    // UI update — driven entirely by monitorState
+    // ══════════════════════════════════════════
+    function updateUI() {
+        const s = monitorState;
+
+        // Sidebar
+        const monDot = document.getElementById('monitor-dot');
+        const monText = document.getElementById('monitor-text');
+        if (s.monitor_connected) {
+            monDot.className = 'w-2 h-2 rounded-full bg-green-400';
+            monText.textContent = 'Connected'; monText.className = 'text-green-400';
+        } else {
+            monDot.className = 'w-2 h-2 rounded-full bg-red-400';
+            monText.textContent = 'Disconnected'; monText.className = 'text-red-400';
+        }
+
+        const dot = document.getElementById('status-dot');
+        const text = document.getElementById('status-text');
+        if (s.playing) {
+            dot.className = 'w-2 h-2 rounded-full bg-green-400'; text.textContent = 'Playing'; text.className = 'text-green-400';
+        } else if (s.url) {
+            dot.className = 'w-2 h-2 rounded-full bg-yellow-400'; text.textContent = 'Paused'; text.className = 'text-yellow-400';
+        } else {
+            dot.className = 'w-2 h-2 rounded-full bg-gray-500'; text.textContent = 'Idle'; text.className = 'text-gray-400';
+        }
+        document.getElementById('status-title').textContent = s.title || '—';
+        document.getElementById('status-platform').textContent = s.platform || '—';
+        document.getElementById('status-volume-text').textContent = s.volume + '%';
+        document.getElementById('status-volume-bar').style.width = s.volume + '%';
+
+        // Center: idle vs active
+        const idle = document.getElementById('player-idle');
+        const active = document.getElementById('player-active');
+        if (s.url) {
+            idle.classList.add('hidden');
+            active.classList.remove('hidden');
+            document.getElementById('active-title').textContent = s.title || s.url;
+            document.getElementById('active-platform').textContent = s.platform || '';
+            // Show play icon when playing, pause icon when paused
+            document.getElementById('active-icon-play').classList.toggle('hidden', !s.playing);
+            document.getElementById('active-icon-pause').classList.toggle('hidden', s.playing);
+        } else {
+            idle.classList.remove('hidden');
+            active.classList.add('hidden');
+        }
+
+        // Control bar title & play/pause button icon
+        document.getElementById('ctrl-title').textContent = s.url ? (s.title || s.url) : 'No video selected';
+        // Show pause icon when playing (clicking will pause), play icon when paused (clicking will play)
+        document.getElementById('icon-play').classList.toggle('hidden', s.playing);
+        document.getElementById('icon-pause').classList.toggle('hidden', !s.playing);
+
+        // Volume
+        document.getElementById('ctrl-volume').textContent = s.volume + '%';
+
+        // Seekbar (skip if user is dragging)
+        if (!isSeeking) {
+            const pos = s.position || 0;
+            const dur = s.duration || 0;
+            seekCurrent.textContent = fmtTime(pos);
+            seekDuration.textContent = fmtTime(dur);
+            const pct = dur > 0 ? (pos / dur) * 100 : 0;
+            seekFill.style.width = pct + '%';
+            seekRange.value = dur > 0 ? (pos / dur) * 1000 : 0;
+        }
+
+        // Highlight active library item
+        document.querySelectorAll('.video-card').forEach(c => {
+            c.classList.toggle('active', c.dataset.url === s.url);
+        });
+    }
+
+    function fmtTime(s) {
+        if (!s || !isFinite(s)) return '0:00';
+        const m = Math.floor(s / 60);
+        const sec = Math.floor(s % 60);
+        return m + ':' + String(sec).padStart(2, '0');
+    }
+
+    // ══════════════════════════════════════════
+    // Seekbar interaction
+    // ══════════════════════════════════════════
+    let isSeeking = false;
+
+    seekRange.addEventListener('mousedown', () => { isSeeking = true; });
+    seekRange.addEventListener('touchstart', () => { isSeeking = true; });
+    seekRange.addEventListener('input', () => {
+        seekFill.style.width = (seekRange.value / 10) + '%';
+        const dur = monitorState.duration || 0;
+        if (dur > 0) seekCurrent.textContent = fmtTime((seekRange.value / 1000) * dur);
+    });
+    seekRange.addEventListener('change', () => {
+        isSeeking = false;
+        sendCmd({ action: 'SEEK_TO', value: seekRange.value / 1000 });
+    });
+    seekRange.addEventListener('mouseup', () => { isSeeking = false; });
+    seekRange.addEventListener('touchend', () => { isSeeking = false; });
+
+    // ══════════════════════════════════════════
+    // WebSocket — receive status from backend
+    // ══════════════════════════════════════════
+    let ws;
+    function connectWs() {
+        const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        ws = new WebSocket(`${protocol}//${location.host}/ws`);
+        ws.onmessage = (e) => {
+            const s = JSON.parse(e.data);
+            monitorState = s;
+            updateUI();
+        };
+        ws.onclose = () => setTimeout(connectWs, 3000);
+        ws.onerror = () => ws.close();
+    }
+    // Keep alive
+    setInterval(() => { if (ws && ws.readyState === WebSocket.OPEN) ws.send('ping'); }, 30000);
+
+    // ══════════════════════════════════════════
+    // Video Library
+    // ══════════════════════════════════════════
+    async function loadVideos() {
+        try {
+            const res = await fetch('/videos');
+            const videos = await res.json();
+            const list = document.getElementById('video-list');
+            if (!videos.length) {
+                list.innerHTML = '<p class="text-xs text-gray-600 py-8 text-center">No videos yet. Send a link in chat to download.</p>';
+                return;
+            }
+            list.innerHTML = '';
+            for (const v of videos) {
+                const card = document.createElement('div');
+                card.className = 'video-card flex items-center gap-3';
+                card.dataset.url = v.url;
+                card.onclick = () => playOnMonitor(v.url, v.name, '');
+                card.innerHTML = `
+                    <div class="w-8 h-8 rounded bg-dark-200 flex items-center justify-center flex-shrink-0">
+                        <svg class="w-4 h-4 text-indigo-400" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs text-gray-300 truncate">${esc(v.name)}</div>
+                        <div class="text-[10px] text-gray-600">${v.size_mb} MB</div>
+                    </div>
+                `;
+                list.appendChild(card);
+            }
+        } catch (e) {}
+    }
+
+    // ══════════════════════════════════════════
+    // Chat
+    // ══════════════════════════════════════════
+    chatInput.addEventListener('input', () => {
+        chatInput.style.height = 'auto';
+        chatInput.style.height = Math.min(chatInput.scrollHeight, 96) + 'px';
+        sendBtn.disabled = !chatInput.value.trim();
+    });
+    chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (chatInput.value.trim() && !isLoading) chatForm.dispatchEvent(new Event('submit'));
+        }
+    });
+
+    chatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const message = chatInput.value.trim();
+        if (!message || isLoading) return;
+
+        isLoading = true;
+        sendBtn.disabled = true;
+        chatInput.value = '';
+        chatInput.style.height = 'auto';
+
+        const welcome = document.getElementById('chat-welcome');
+        if (welcome) welcome.remove();
+
+        appendMessage('user', message);
+        const logId = 'log-' + Date.now();
+        appendLogPanel(logId);
+
+        try {
+            const res = await fetch('/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message }),
+            });
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const parts = buffer.split('\n\n');
+                buffer = parts.pop() || '';
+
+                for (const part of parts) {
+                    const lines = part.split('\n');
+                    let event = '', data = '';
+                    for (const line of lines) {
+                        if (line.startsWith('event: ')) event = line.slice(7);
+                        else if (line.startsWith('data: ')) data = line.slice(6);
+                    }
+                    if (event === 'log') {
+                        appendLogLine(logId, data);
+                    } else if (event === 'result') {
+                        finalizeLogPanel(logId);
+                        const result = JSON.parse(data);
+                        appendMessage('assistant', result.message, result);
+                        if (result.status === 'error') showError(result.message);
+                        loadVideos();
+                    } else if (event === 'error') {
+                        finalizeLogPanel(logId);
+                        appendMessage('assistant', data, { status: 'error' });
+                        showError(data);
+                    }
+                }
+            }
+        } catch (err) {
+            finalizeLogPanel(logId);
+            appendMessage('assistant', 'Connection error.', { status: 'error' });
+        }
+        isLoading = false;
+        sendBtn.disabled = false;
+        chatInput.focus();
+    });
+
+    // ══════════════════════════════════════════
+    // Chat helpers
+    // ══════════════════════════════════════════
+    function appendMessage(role, content, meta = {}) {
+        const div = document.createElement('div');
+        div.className = 'py-2 msg-enter';
+        const bg = role === 'user' ? 'bg-indigo-600' : 'bg-emerald-600';
+        const avatar = role === 'user'
+            ? '<span class="text-[10px] font-medium">U</span>'
+            : '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>';
+        let extra = '';
+        if (meta.intent) extra += `<span class="text-[9px] px-1 py-0.5 rounded bg-dark-100 text-gray-500 mt-1 inline-block">${esc(meta.intent)}</span>`;
+        div.innerHTML = `<div class="flex gap-2 items-start"><div class="w-6 h-6 rounded-full ${bg} flex items-center justify-center flex-shrink-0">${avatar}</div><div class="flex-1 min-w-0"><p class="text-xs leading-relaxed text-gray-300">${esc(content)}</p>${extra}</div></div>`;
+        msgContainer.appendChild(div);
+        scrollChat();
+    }
+    function appendLogPanel(id) {
+        const div = document.createElement('div');
+        div.id = id;
+        div.className = 'py-1 msg-enter';
+        div.innerHTML = `<div class="bg-dark-200 rounded-lg px-2.5 py-1.5 font-mono text-[10px] text-gray-500 space-y-0.5 max-h-32 overflow-y-auto scrollbar-thin" id="${id}-lines"><div class="flex items-center gap-1.5"><div class="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-pulse"></div>Processing...</div></div>`;
+        msgContainer.appendChild(div);
+        scrollChat();
+    }
+    function appendLogLine(id, text) {
+        const el = document.getElementById(id + '-lines');
+        if (!el) return;
+        const line = document.createElement('div');
+        line.className = 'text-gray-500 pl-3';
+        line.textContent = text;
+        el.appendChild(line);
+        el.scrollTop = el.scrollHeight;
+        scrollChat();
+    }
+    function finalizeLogPanel(id) {
+        const el = document.getElementById(id + '-lines');
+        if (!el) return;
+        const dot = el.querySelector('.animate-pulse');
+        if (dot) dot.parentElement.remove();
+    }
+    function scrollChat() { chatMessages.scrollTop = chatMessages.scrollHeight; }
+    function fillPrompt(t) { chatInput.value = t; chatInput.dispatchEvent(new Event('input')); chatInput.focus(); }
+    function showError(msg) { errorToast.textContent = msg; errorToast.classList.remove('hidden'); setTimeout(() => errorToast.classList.add('hidden'), 5000); }
+    function esc(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+
+    // ══════════════════════════════════════════
+    // Init
+    // ══════════════════════════════════════════
+    scrollChat();
+    connectWs();
+    loadVideos();
+    </script>
+</body>
+</html>
